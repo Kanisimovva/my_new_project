@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Фотосинтез — интерактивная лекция</title>
+<style>
+  :root{
+    --bg:#0b1324; --bg2:#101b33; --card:#16233f; --card2:#1c2c4f;
+    --green:#4ade80; --green2:#22c55e; --sun:#fbbf24; --blue:#60a5fa;
+    --text:#e8eefc; --muted:#9fb0d0; --accent:#34d399;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.65; overflow-x:hidden;
+  }
+  ::selection{background:rgba(74,222,128,.35)}
+
+  /* ===== ФОН: частицы-пузырьки ===== */
+  .bubbles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .bubbles span{
+    position:absolute;bottom:-60px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, rgba(160,230,255,.9), rgba(96,165,250,.25) 60%, transparent 70%);
+    border:1px solid rgba(160,220,255,.25);
+    animation:rise linear infinite; opacity:.7;
+  }
+  @keyframes rise{
+    0%{transform:translateY(0) translateX(0);opacity:0}
+    10%{opacity:.7}
+    50%{transform:translateY(-50vh) translateX(18px)}
+    100%{transform:translateY(-108vh) translateX(-14px);opacity:0}
+  }
+
+  /* ===== Шапка ===== */
+  header{
+    position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;
+    justify-content:center;align-items:center;text-align:center;padding:40px 20px;
+    background:
+      radial-gradient(ellipse 80% 55% at 50% -10%, rgba(52,211,153,.18), transparent),
+      radial-gradient(ellipse 60% 40% at 85% 20%, rgba(251,191,36,.10), transparent),
+      linear-gradient(180deg,#0b1324 0%,#0e1830 60%,#0b1324 100%);
+  }
+  .sun{
+    width:120px;height:120px;border-radius:50%;margin-bottom:34px;
+    background:radial-gradient(circle at 38% 35%, #fff7d6, #fbbf24 55%, #f59e0b);
+    box-shadow:0 0 60px 22px rgba(251,191,36,.45),0 0 140px 60px rgba(251,191,36,.18);
+    animation:sunPulse 4.5s ease-in-out infinite;
+  }
+  @keyframes sunPulse{
+    0%,100%{box-shadow:0 0 60px 22px rgba(251,191,36,.45),0 0 140px 60px rgba(251,191,36,.18)}
+    50%{box-shadow:0 0 80px 30px rgba(251,191,36,.6),0 0 180px 80px rgba(251,191,36,.25)}
+  }
+  .leaf-icon{font-size:44px;animation:sway 5s ease-in-out infinite;transform-origin:bottom center}
+  @keyframes sway{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+  h1.hero{
+    font-size:clamp(2.2rem,6vw,4.2rem);font-weight:800;letter-spacing:-1px;
+    background:linear-gradient(90deg,#4ade80,#fbbf24,#60a5fa,#4ade80);
+    background-size:300% auto;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:shine 7s linear infinite;margin-bottom:14px;
+  }
+  @keyframes shine{to{background-position:300% center}}
+  .hero-sub{color:var(--muted);font-size:1.15rem;max-width:640px;margin-bottom:34px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:38px}
+  .chip{
+    padding:8px 18px;border-radius:999px;border:1px solid rgba(74,222,128,.35);
+    background:rgba(74,222,128,.08);font-size:.9rem;color:var(--green);
+    animation:chipIn .6s both;cursor:default;transition:transform .25s,background .25s;
+  }
+  .chip:hover{transform:translateY(-3px);background:rgba(74,222,128,.18)}
+  .chip:nth-child(2){animation-delay:.1s}.chip:nth-child(3){animation-delay:.2s}
+  .chip:nth-child(4){animation-delay:.3s}.chip:nth-child(5){animation-delay:.4s}
+  @keyframes chipIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .cta{
+    display:inline-block;padding:15px 42px;border-radius:999px;font-weight:700;font-size:1.05rem;
+    color:#08240f;background:linear-gradient(90deg,#4ade80,#22c55e);text-decoration:none;
+    box-shadow:0 8px 30px rgba(74,222,128,.35);transition:transform .25s,box-shadow .25s;
+  }
+  .cta:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 14px 40px rgba(74,222,128,.5)}
+
+  /* ===== Навигация ===== */
+  nav{
+    position:sticky;top:0;z-index:50;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;
+    padding:12px 16px;background:rgba(11,19,36,.82);backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(255,255,255,.07);
+  }
+  nav a{
+    color:var(--muted);text-decoration:none;font-size:.9rem;padding:7px 15px;border-radius:999px;
+    transition:all .25s;
+  }
+  nav a:hover{color:var(--green);background:rgba(74,222,128,.1)}
+
+  /* ===== Секции ===== */
+  main{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:0 22px}
+  section{padding:70px 0 30px;opacity:0;transform:translateY(30px);transition:opacity .8s ease,transform .8s ease}
+  section.visible{opacity:1;transform:none}
+  h2{
+    font-size:clamp(1.6rem,3.5vw,2.3rem);font-weight:800;margin-bottom:8px;
+    display:flex;align-items:center;gap:14px;
+  }
+  h2 .num{
+    flex-shrink:0;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;
+    font-size:1.2rem;color:#08240f;background:linear-gradient(135deg,#4ade80,#22c55e);
+    box-shadow:0 6px 20px rgba(74,222,128,.3);
+  }
+  .lead{color:var(--muted);margin-bottom:28px;font-size:1.05rem;max-width:760px}
+
+  .card{
+    background:linear-gradient(160deg,var(--card),var(--card2));
+    border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:26px 28px;
+    margin-bottom:22px;transition:transform .3s,border-color .3s,box-shadow .3s;
+  }
+  .card:hover{transform:translateY(-4px);border-color:rgba(74,222,128,.4);box-shadow:0 14px 40px rgba(0,0,0,.35)}
+  .card h3{color:var(--green);margin-bottom:10px;font-size:1.2rem}
+  .card p, .card li{color:var(--text)}
+  .muted{color:var(--muted)}
+  ul.clean{list-style:none}
+  ul.clean li{padding:7px 0 7px 30px;position:relative}
+  ul.clean li::before{content:'🍃';position:absolute;left:0;font-size:.95rem}
+
+  /* план лекции */
+  .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+  .plan-item{
+    background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid rgba(255,255,255,.08);
+    border-radius:18px;padding:22px 24px;display:flex;gap:18px;align-items:flex-start;
+    transition:transform .3s,border-color .3s;
+  }
+  .plan-item:hover{transform:translateY(-4px);border-color:rgba(74,222,128,.45)}
+  .plan-item .n{
+    flex-shrink:0;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
+    font-weight:800;color:#08240f;background:linear-gradient(135deg,#4ade80,#22c55e);
+  }
+  .plan-item b{display:block;margin-bottom:4px}
+  .plan-item span{color:var(--muted);font-size:.93rem}
+
+  /* уравнение */
+  .equation{
+    text-align:center;font-size:clamp(1.15rem,3vw,1.7rem);font-weight:700;padding:30px 16px;
+    border-radius:18px;margin:10px 0 26px;
+    background:linear-gradient(120deg,rgba(74,222,128,.09),rgba(96,165,250,.09));
+    border:1px solid rgba(74,222,128,.25);
+  }
+  .equation .co2{color:#60a5fa}.equation .o2{color:#fbbf24}
+  .equation small{display:block;font-weight:400;color:var(--muted);font-size:.85rem;margin-top:8px}
+
+  .two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+  .phase{position:relative;overflow:hidden}
+  .phase.light{border-top:3px solid var(--sun)}
+  .phase.dark{border-top:3px solid var(--blue)}
+  .phase::before{
+    content:'';position:absolute;top:-70px;right:-70px;width:180px;height:180px;border-radius:50%;
+    opacity:.12;filter:blur(10px);
+  }
+  .phase.light::before{background:radial-gradient(circle,#fbbf24,transparent 70%)}
+  .phase.dark::before{background:radial-gradient(circle,#60a5fa,transparent 70%)}
+  .flow{display:flex;flex-direction:column;gap:0;margin-top:14px}
+  .flow-step{
+    padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.05);
+    border-left:3px solid var(--green);font-size:.95rem;
+  }
+  .flow-step + .flow-step{margin-top:8px}
+  .arrow-down{text-align:center;color:var(--muted);font-size:1.1rem;line-height:1;margin:4px 0}
+
+  /* хлоропласт */
+  .chloro-wrap{display:flex;justify-content:center;margin:26px 0}
+  .chloro-spin{animation:floaty 5s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+  /* интерактивные вопросы */
+  .q-card{cursor:pointer}
+  .q-card .q{font-weight:600;margin-bottom:4px}
+  .q-card .hint{color:var(--muted);font-size:.88rem}
+  .reveal{
+    max-height:0;overflow:hidden;transition:max-height .5s ease,margin .4s;
+  }
+  .q-card.open .reveal{max-height:340px;margin-top:12px}
+  .answer{
+    padding:14px 18px;border-radius:12px;font-size:.95rem;
+    background:rgba(74,222,128,.08);border-left:3px solid var(--green);
+  }
+  .q-card .badge{
+    display:inline-block;margin-top:10px;font-size:.8rem;color:var(--green);
+    border:1px solid rgba(74,222,128,.4);padding:3px 12px;border-radius:999px;transition:all .3s;
+  }
+  .q-card.open .badge{background:rgba(74,222,128,.15)}
+
+  /* факты */
+  .facts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .fact{
+    background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid rgba(255,255,255,.08);
+    border-radius:18px;padding:24px;position:relative;transition:transform .3s;
+  }
+  .fact:hover{transform:translateY(-5px) rotate(-.5deg)}
+  .fact .emoji{font-size:2rem;margin-bottom:10px;display:block}
+  .fact b{color:var(--green)}
+  .fact p{color:var(--muted);font-size:.95rem;margin-top:6px}
+
+  /* задачи */
+  details{
+    background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid rgba(255,255,255,.08);
+    border-radius:18px;margin-bottom:18px;overflow:hidden;transition:border-color .3s;
+  }
+  details:hover{border-color:rgba(96,165,250,.4)}
+  summary{
+    cursor:pointer;padding:20px 24px;font-weight:600;list-style:none;display:flex;gap:14px;align-items:flex-start;
+  }
+  summary::-webkit-details-marker{display:none}
+  summary .tn{
+    flex-shrink:0;min-width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+    font-size:.85rem;color:#0b1f38;background:linear-gradient(135deg,#60a5fa,#38bdf8);
+  }
+  .solution{padding:0 24px 22px;border-top:1px dashed rgba(255,255,255,.12)}
+  .solution-inner{padding-top:16px}
+  .sol-step{padding:6px 0 6px 26px;position:relative;font-size:.97rem}
+  .sol-step::before{content:'→';position:absolute;left:0;color:var(--blue)}
+  .answer-line{
+    margin-top:12px;padding:12px 16px;border-radius:12px;background:rgba(74,222,128,.1);
+    border-left:3px solid var(--green);font-weight:600;
+  }
+  .hint-toggle{color:var(--blue);font-size:.85rem;margin-top:8px}
+
+  /* тест */
+  .test-block{margin-bottom:22px;padding:22px 26px}
+  .test-block .q{font-weight:600;margin-bottom:14px}
+  .opt{
+    display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:12px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.1);margin-bottom:8px;transition:all .25s;font-size:.97rem;
+  }
+  .opt:hover{background:rgba(96,165,250,.08);border-color:rgba(96,165,250,.4)}
+  .opt input{accent-color:var(--green);width:17px;height:17px}
+  .opt.correct-sel{background:rgba(74,222,128,.16);border-color:var(--green)}
+  .opt.wrong-sel{background:rgba(248,113,113,.14);border-color:#f87171}
+  .opt.correct-reveal{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.5)}
+  #testResult{
+    margin-top:10px;padding:20px 26px;border-radius:18px;display:none;text-align:center;font-size:1.1rem;font-weight:700;
+  }
+
+  .formula-box{
+    font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;text-align:center;
+    padding:16px;border-radius:12px;background:rgba(255,255,255,.05);margin:10px 0;
+    border:1px dashed rgba(255,255,255,.2);overflow-x:auto;white-space:nowrap;
+  }
+  sub,sup{font-size:.7em}
+
+  footer{
+    text-align:center;padding:46px 20px 60px;color:var(--muted);font-size:.9rem;
+    border-top:1px solid rgba(255,255,255,.06);margin-top:60px;position:relative;z-index:1;
+  }
+  @media(max-width:640px){
+    .plan-item{flex-direction:column;gap:10px}
+    .card,.fact{padding:20px}
+  }
+</style>
+</head>
+<body>
+
+<div class="bubbles" id="bubbles"></div>
+
+<header id="top">
+  <div class="sun"></div>
+  <div class="leaf-icon">🌿</div>
+  <h1 class="hero">ФОТОСИНТЕЗ</h1>
+  <p class="hero-sub">Как растение превращает свет в жизнь: световая и тёмная фазы, химия процесса, задачи и живые примеры</p>
+  <div class="chips">
+    <span class="chip">🎓 1 курс</span>
+    <span class="chip">⚗️ Биохимия</span>
+    <span class="chip">🧪 Задачи с решениями</span>
+    <span class="chip">📝 Тест</span>
+    <span class="chip">💡 Интересные факты</span>
+  </div>
+  <a class="cta" href="#plan">Начать лекцию ↓</a>
+</header>
+
+<nav>
+  <a href="#plan">План</a>
+  <a href="#intro">Введение</a>
+  <a href="#light">Световая фаза</a>
+  <a href="#dark">Тёмная фаза</a>
+  <a href="#questions">Вопросы</a>
+  <a href="#facts">Факты</a>
+  <a href="#tasks">Задачи</a>
+  <a href="#test">Тест</a>
+</nav>
+
+<main>
+
+<!-- ============ ПЛАН ============ -->
+<section id="plan">
+  <h2><span class="num">📋</span> План лекции (90 минут)</h2>
+  <p class="lead">Лекция построена по принципу «от энергии Солнца — к молекуле сахара»: сначала общая картина, затем две фазы процесса, практики и закрепление.</p>
+  <div class="plan-grid">
+    <div class="plan-item"><div class="n">1</div><div><b>Введение и исторический контекст</b><span>Почему фотосинтез — фундамент жизни. Опыты Ван Гельмонта, Пристли, Ингенхауса. — 10 мин</span></div></div>
+    <div class="plan-item"><div class="n">2</div><div><b>Строение фотосинтетического аппарата</b><span>Хлоропласт, тилакоиды, граны, строма, пигменты (хлорофиллы a и b, каротиноиды). — 15 мин</span></div></div>
+    <div class="plan-item"><div class="n">3</div><div><b>Световая фаза</b><span>Фотосистемы II и I, Z-схема электронтранспорта, фотолиз воды, синтез АТФ и НАДФН. — 20 мин</span></div></div>
+    <div class="plan-item"><div class="n">4</div><div><b>Тёмная фаза (цикл Кальвина)</b><span>Фиксация CO₂, RuBisCO, триозы и регенерация рибулозо-5-фосфата. C3/C4/CAM. — 20 мин</span></div></div>
+    <div class="plan-item"><div class="n">5</div><div><b>Разбор задач</b><span>Расчёты по стехиометрии, энергетике и скорости фотосинтеза. — 15 мин</span></div></div>
+    <div class="plan-item"><div class="n">6</div><div><b>Закрепление и тест</b><span>Интерактивные вопросы, интересные факты, итоговый тест из 10 заданий. — 10 мин</span></div></div>
+  </div>
+</section>
+
+<!-- ============ ВВЕДЕНИЕ ============ -->
+<section id="intro">
+  <h2><span class="num">☀️</span> Введение: смысл процесса</h2>
+  <p class="lead">Фотосинтез — единственный на Земле крупномасштабный способ превращения энергии света в энергию химических связей. Практически вся биомасса планеты и весь кислород атмосферы — его продукт.</p>
+
+  <div class="equation">
+    <span class="co2">6CO₂</span> + 6H₂O <span style="color:var(--sun)">+ световая энергия</span> → C₆H₁₂O₆ + <span class="o2">6O₂</span>
+    <small>Суммарное уравнение фотосинтеза. Хлорофилл — не расходуется, а работает «катализатором-антенной».</small>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <h3>🌱 Почему это важно</h3>
+      <ul class="clean">
+        <li>Около <b>99% биомассы</b> Земли создано фотосинтезом.</li>
+        <li>В год растения и водоросли фиксируют примерно <b>10¹¹ тонн</b> углерода.</li>
+        <li>Кислород в атмосфере (21%) — результат деятельности цианобактерий и растений за миллиарды лет.</li>
+        <li>Ископаемое топливо — это «консервированный» фотосинтез прошлых эпох.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>🔬 Кто и где фотосинтезирует</h3>
+      <ul class="clean">
+        <li><b>Высшие растения</b> — хлоропласты в клетках мезофилла листа.</li>
+        <li><b>Водоросли</b> — от одноклеточной хлореллы до гигантских бурых водорослей.</li>
+        <li><b>Цианобактерии</b> — прокариоты, «изобретатели» кислородного фотосинтеза ~2,4 млрд лет назад.</li>
+        <li><b>Пурпурные и зелёные бактерии</b> — аноксигенный (без выделения O₂) фотосинтез.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🧬 Хлоропласт — завод по переработке света</h3>
+    <div class="chloro-wrap">
+      <svg class="chloro-spin" width="560" height="300" viewBox="0 0 560 300" role="img" aria-label="Схема хлоропласта">
+        <defs>
+          <linearGradient id="chlo" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2e8b57"/><stop offset="1" stop-color="#1d5c3a"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="280" cy="150" rx="250" ry="115" fill="url(#chlo)" stroke="#4ade80" stroke-width="3" opacity=".92"/>
+        <!-- граны: стопки тилакоидов -->
+        <g fill="#7ef0a8" stroke="#0f3a22" stroke-width="1.5" opacity=".9">
+          <g transform="translate(120,80)">
+            <rect x="0" y="0" width="70" height="16" rx="8"/><rect x="4" y="20" width="70" height="16" rx="8"/>
+            <rect x="0" y="40" width="70" height="16" rx="8"/><rect x="4" y="60" width="70" height="16" rx="8"/>
+          </g>
+          <g transform="translate(360,90)">
+            <rect x="0" y="0" width="70" height="16" rx="8"/><rect x="4" y="20" width="70" height="16" rx="8"/>
+            <rect x="0" y="40" width="70" height="16" rx="8"/>
+          </g>
+          <g transform="translate(230,170)">
+            <rect x="0" y="0" width="80" height="16" rx="8"/><rect x="4" y="20" width="80" height="16" rx="8"/>
+            <rect x="0" y="40" width="80" height="16" rx="8"/><rect x="4" y="60" width="80" height="16" rx="8"/>
+          </g>
+        </g>
+        <!-- тилакоидная мембрана между гранами -->
+        <path d="M 190 110 C 240 60, 320 70, 360 100" stroke="#7ef0a8" stroke-width="10" fill="none" stroke-linecap="round" opacity=".7"/>
+        <path d="M 200 120 C 250 175, 300 175, 335 150" stroke="#7ef0a8" stroke-width="10" fill="none" stroke-linecap="round" opacity=".7"/>
+        <!-- строма -->
+        <circle cx="470" cy="170" r="6" fill="#d1fae5" opacity=".6"><animate attributeName="r" values="4;7;4" dur="2.4s" repeatCount="indefinite"/></circle>
+        <circle cx="150" cy="210" r="5" fill="#d1fae5" opacity=".6"><animate attributeName="r" values="3;6;3" dur="3s" repeatCount="indefinite"/></circle>
+        <circle cx="300" cy="65" r="5" fill="#d1fae5" opacity=".6"><animate attributeName="r" values="3;6;3" dur="2.7s" repeatCount="indefinite"/></circle>
+        <text x="280" y="285" text-anchor="middle" fill="#e8eefc" font-size="15" font-family="Segoe UI, sans-serif">Строма (тёмная фаза — цикл Кальвина) и граны из тилакоидов (световая фаза)</text>
+      </svg>
+    </div>
+    <ul class="clean">
+      <li><b>Тилакоиды</b> — мембранные мешочки, здесь световая фаза: фотосистемы II и I, цитохромы, АТФ-синтаза.</li>
+      <li><b>Граны</b> — стопки тилакоидов; стопкой мембраны «ловят» свет эффективнее.</li>
+      <li><b>Строма</b> — жидкость вокруг тилакоидов: здесь тёмная фаза, цикл Кальвина.</li>
+      <li><b>Хлорофилл a</b> — главный пигмент реакционных центров; <b>хлорофилл b</b> и каротиноиды — «антенны», расширяющие спектр.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ СВЕТОВАЯ ФАЗА ============ -->
+<section id="light">
+  <h2><span class="num">💡</span> Световая фаза</h2>
+  <p class="lead">Происходит в мембранах тилакоидов. Суть: энергия фотонов → энергия АТФ и НАДФН + побочный продукт O₂. Уравнение световой фазы:</p>
+  <div class="equation" style="border-color:rgba(251,191,36,.35);background:linear-gradient(120deg,rgba(251,191,36,.08),rgba(251,191,36,.04))">
+    2H₂O + 2NADP⁺ + 3ADP + 3Ф<sub>i</sub> → O₂ + 2NADPH + 3ATP
+    <small>«Фₙ» — неорганический фосфат. АТФ и НАДФН — «заряженные батарейки» для тёмной фазы.</small>
+  </div>
+
+  <div class="two-col">
+    <div class="card phase light">
+      <h3>⚡ Фотосистема II (ФС II) и фотолиз воды</h3>
+      <div class="flow">
+        <div class="flow-step">Свет (680 нм) возбуждает хлорофилл P680</div>
+        <div class="arrow-down">↓</div>
+        <div class="flow-step">Электрон «выбивается» из P680 → переносится по цепи</div>
+        <div class="arrow-down">↓</div>
+        <div class="flow-step">Плазмохинон → цитохром b₆f → пластоцианин (и прокачка H⁺ в люмен)</div>
+        <div class="arrow-down">↓</div>
+        <div class="flow-step">«Дырку» P680⁺ заполняет вода: 2H₂O → O₂ + 4H⁺ + 4e⁻</div>
+      </div>
+      <p class="muted" style="margin-top:12px;font-size:.92rem">Именно фотолиз воды даёт весь кислород атмосферы — кислород лишь «отход производства».</p>
+    </div>
+    <div class="card phase light">
+      <h3>🌞 Фотосистема I (ФС I) и синтез АТФ</h3>
+      <div class="flow">
+        <div class="flow-step">Свет (700 нм) возбуждает хлорофилл P700</div>
+        <div class="arrow-down">↓</div>
+        <div class="flow-step">Электроны от пластоцианина восстанавливают P700</div>
+        <div class="arrow-down">↓</div>
+        <div class="flow-step">Возбуждённые e⁻ идут на ферредоксин → NADP⁺ → NADPH</div>
+        <div class="arrow-down">↓</div>
+        <div class="flow-step">Градиент H⁺ (люмен → строма) крутит АТФ-синтазу → АТФ</div>
+      </div>
+      <p class="muted" style="margin-top:12px;font-size:.92rem">Путь электрона от ФС II через пластохинон и цитохромы к ФС I рисуют в виде буквы «Z» — отсюда <b>Z-схема</b> фотосинтеза.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🔁 Циклический и нециклический путь электронов</h3>
+    <p><b>Нециклический путь</b> (ФС II → ФС I) даёт и АТФ, и НАДФН, и O₂. <b>Циклический</b> (только ФС I): электрон возвращается обратно в цепь — АТФ синтезируется, а НАДФН и O₂ не образуются. Так клетка регулирует баланс АТФ/НАДФН под нужды цикла Кальвина.</p>
+  </div>
+</section>
+
+<!-- ============ ТЁМНАЯ ФАЗА ============ -->
+<section id="dark">
+  <h2><span class="num">🌀</span> Тёмная фаза: цикл Кальвина</h2>
+  <p class="lead">Происходит в строме, свет напрямую не нужен (но идёт лишь при свете — нужны АТФ и НАДФН из световой фазы). Суть: CO₂ «сшивается» в сахар за счёт энергии АТФ и восстановительной силы НАДФН.</p>
+
+  <div class="two-col">
+    <div class="card phase dark">
+      <h3>1️⃣ Карбоксилирование</h3>
+      <p>Фермент <b>RuBisCO</b> (самый распространённый белок на Земле!) присоединяет CO₂ к рибулозо-1,5-бисфосфату (РуБФ, 5C). Нестойкий 6-углеродный комплекс тут же распадается на <b>2 молекулы 3-ФГА</b> (3-фосфоглицерат).</p>
+    </div>
+    <div class="card phase dark">
+      <h3>2️⃣ Восстановление</h3>
+      <p>3-ФГА восстанавливается НАДФН и АТФ до <b>глицеральдегид-3-фосфата</b> (ГА-3-Ф, триоза). Из двух триоз (3C) складывается <b>глюкоза (6C)</b>.</p>
+    </div>
+    <div class="card phase dark">
+      <h3>3️⃣ Регенерация акцептора</h3>
+      <p>5 из 6 молекул ГА-3-Ф идут на восстановление запаса РуБФ (тратится ещё АТФ), и цикл крутится снова. Полный цикл «выпускает» 1 молекулу глюкозы за <b>6 оборотов</b> (6CO₂).</p>
+    </div>
+    <div class="card phase dark">
+      <h3>🧮 Бюджет одного оборота</h3>
+      <p>На фиксацию 3 молекул CO₂: 9 АТФ + 6 НАДФН. На 1 молекулу глюкозы: <b>18 АТФ + 12 НАДФН + 6 оборотов цикла</b>. Отсюда и 3 АТФ в уравнении световой фазы на пару NADPH.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🌡️ Адаптации: C3, C4 и CAM</h3>
+    <p><b>C3-растения</b> (пшеница, рис) — обычный цикл Кальвина, но RuBisCO иногда «промахивается» и присоединяет O₂ (фотодыхание — потеря энергии). <b>C4-растения</b> (кукуруза, сахарный тростник) предварительно связывают CO₂ в клетках мезофилла и «доставляют» его в обкладочные клетки — фотодыхание почти выключено. <b>CAM-растения</b> (кактусы, ананас) открывают устьица только ночью: запасают CO₂ в виде малата, а днём закрывают устьица от жары.</p>
+  </div>
+</section>
+
+<!-- ============ ИНТЕРАКТИВНЫЕ ВОПРОСЫ ============ -->
+<section id="questions">
+  <h2><span class="num">🙋</span> Интерактивные вопросы на лекции</h2>
+  <p class="lead">Кликните по карточке, чтобы открыть ответ. Используйте их как вопросы аудитории между блоками лекции.</p>
+
+  <div class="card q-card" onclick="this.classList.toggle('open')">
+    <div class="q">❓ Почему листья зелёные, если фотосинтез «ест» свет?</div>
+    <div class="hint">Подсказка: что лист НЕ поглощает?</div>
+    <div class="badge">Показать ответ</div>
+    <div class="reveal"><div class="answer">Хлорофилл поглощает красную (640–680 нм) и синюю (430–460 нм) части спектра, а зелёный свет (500–550 нм) — отражает. Значит, зелёный цвет — это «отбросы», свет, который работать не пошёл. Учёные до сих пор спорят, почему эволюция выбрала именно зелёные пигменты.</div></div>
+  </div>
+
+  <div class="card q-card" onclick="this.classList.toggle('open')">
+    <div class="q">❓ Откуда берётся кислород: из CO₂ или из H₂O?</div>
+    <div class="hint">Подсказка: изотопные эксперименты.</div>
+    <div class="badge">Показать ответ</div>
+    <div class="reveal"><div class="answer">Из воды! В классическом опыте Ван Ниля (1930-е) и затем Рубена с меченой водой ¹⁸O показали: если дать растению H₂¹⁸O, меченым оказывается O₂. CO₂ — лишь строительный материал для сахара. Частая ошибка первокурсников: думать, что O₂ «отрывается» от CO₂.</div></div>
+  </div>
+
+  <div class="card q-card" onclick="this.classList.toggle('open')">
+    <div class="q">❓ Почему «тёмная» фаза всё же не работает ночью?</div>
+    <div class="hint">Подсказка: что ей нужно от световой фазы?</div>
+    <div class="badge">Показать ответ</div>
+    <div class="reveal"><div class="answer">Название «тёмная» условно: самим реакциям свет не нужен, но они зависят от АТФ и НАДФН, которые синтезируются только на свету. Ночью оба «топлива» кончаются, и цикл Кальвина останавливается. Кроме того, ферменты цикла активируются светом через изменение pH стромы.</div></div>
+  </div>
+
+  <div class="card q-card" onclick="this.classList.toggle('open')">
+    <div class="q">❓ Почему растение на окне не «съедает» воздух в комнате?</div>
+    <div class="hint">Подсказка: сравните два процесса.</div>
+    <div class="badge">Показать ответ</div>
+    <div class="reveal"><div class="answer">Днём фотосинтез у растения идёт интенсивнее дыхания: на каждый потреблённый O₂ оно выделяет больше кислорода, чем тратит на дыхание клеток. Ночью (фотосинтез «выключен») растение дышит как животное: потребляет O₂ и выделяет CO₂ — но слишком мало, чтобы заметно повлиять на воздух комнаты.</div></div>
+  </div>
+
+  <div class="card q-card" onclick="this.classList.toggle('open')">
+    <div class="q">❓ RuBisCO — самый медленный фермент биосферы. Почему эволюция его не улучшила?</div>
+    <div class="hint">Подсказка: вспомните C4-растения.</div>
+    <div class="badge">Показать ответ</div>
+    <div class="reveal"><div class="answer">RuBisCO действительно работает медленно (несколько реакций в секунду) и не всегда различает CO₂ и O₂. Растения обходят это «числом»: RuBisCO производится в огромных количествах (до 30% белка листа). А C4- и CAM-растения «улучшили» не сам фермент, а его окружение — повысив концентрацию CO₂ вокруг него.</div></div>
+  </div>
+</section>
+
+<!-- ============ ФАКТЫ ============ -->
+<section id="facts">
+  <h2><span class="num">💡</span> Интересные факты</h2>
+  <p class="lead">Идеально для «оригинальных вставок» между блоками лекции — оживляют материал и запоминаются.</p>
+  <div class="facts-grid">
+    <div class="fact"><span class="emoji">🌿</span><b>Гигантские масштабы</b><p>Одна поросль бамбука растёт до 90 см в сутки — фотосинтез делает его чемпионом по скорости накопления биомассы.</p></div>
+    <div class="fact"><span class="emoji">🧪</span><b>Самый массовый белок</b><p>RuBisCO — самый распространённый фермент на планете: в биосфере его примерно 0,4 миллиарда тонн, больше любого другого белка.</p></div>
+    <div class="fact"><span class="emoji">🌊</span><b>Половина кислорода — из океана</b><p>Фитопланктон даёт около 50% всего кислорода планеты. Леса и травы — лишь вторая половина.</p></div>
+    <div class="fact"><span class="emoji">🪨</span><b>Уголь — древний фотосинтез</b><p>Каменноугольные леса карбона (300 млн лет назад) «насинтезировали» уголь и нефть, которые мы сжигаем сегодня.</p></div>
+    <div class="fact"><span class="emoji">☀️</span><b>КПД ниже, чем у солнечной панели</b><p>КПД фотосинтеза у растений — 1–4%, лучшие лабораторные культуры — до 8–10%. Солнечные батареи дают 20–25%.</p></div>
+    <div class="fact"><span class="emoji">🔥</span><b>Кислородный катастроф</b><p>2,4 млрд лет назад цианобактерии начали «отравлять» атмосферу кислородом — случилась «великая оксидация», изменившая всю биосферу.</p></div>
+  </div>
+</section>
+
+<!-- ============ ЗАДАЧИ ============ -->
+<section id="tasks">
+  <h2><span class="num">🧪</span> Задачи с решениями</h2>
+  <p class="lead">Пять типовых задач первого курса. Нажмите на задачу — развернётся пошаговое решение.</p>
+
+  <details>
+    <summary><span class="tn">З1</span><span>Стехиометрия по суммарному уравнению. Какой объём O₂ (н. у.) выделится при образовании 90 г глюкозы?</span></summary>
+    <div class="solution"><div class="solution-inner">
+      <div class="sol-step">n(C₆H₁₂O₆) = m/M = 90 г / 180 г/моль = <b>0,5 моль</b></div>
+      <div class="sol-step">По уравнению 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂: на 1 моль глюкозы — 6 моль O₂</div>
+      <div class="sol-step">n(O₂) = 0,5 × 6 = <b>3 моль</b></div>
+      <div class="sol-step">V(O₂) = n × Vm = 3 × 22,4 л/моль = <b>67,2 л</b></div>
+      <div class="answer-line">Ответ: 67,2 л O₂ (н. у.)</div>
+    </div></div>
+  </details>
+
+  <details>
+    <summary><span class="tn">З2</span><span>Энергетика. В 1 моль глюкозы запасается 2870 кДж. Сколько энергии запасено в 1 кг сахара-глюкозы и сколько дней хватит этой энергии человеку при расходе 8500 кДж/сутки?</span></summary>
+    <div class="solution"><div class="solution-inner">
+      <div class="sol-step">n = 1000 г / 180 г/моль ≈ <b>5,56 моль</b></div>
+      <div class="sol-step">E = 5,56 × 2870 ≈ <b>15 950 кДж</b></div>
+      <div class="sol-step">Дней: 15 950 / 8500 ≈ <b>1,88 суток</b></div>
+      <div class="answer-line">Ответ: ≈ 15 950 кДж; хватит примерно на 2 дня жизни взрослого человека.</div>
+    </div></div>
+  </details>
+
+  <details>
+    <summary><span class="tn">З3</span><span>Квантовый выход. Минимум 48 фотонов нужно на 1 молекулу глюкозы. Сколько фотонов поглощает лист за сутки, если он синтезирует 18 г глюкозы?</span></summary>
+    <div class="solution"><div class="solution-inner">
+      <div class="sol-step">n(глюкозы) = 18 / 180 = <b>0,1 моль</b> → N(молекул) = 0,1 × 6,02·10²³ = 6,02·10²²</div>
+      <div class="sol-step">N(фотонов) = 48 × 6,02·10²² = <b>2,89·10²⁴ фотонов</b></div>
+      <div class="sol-step">Для сравнения: Солнце излучает ~10⁴⁵ фотонов в секунду — планета «загорается» этими числами.</div>
+      <div class="answer-line">Ответ: ≈ 2,9·10²⁴ фотонов за сутки.</div>
+    </div></div>
+  </details>
+
+  <details>
+    <summary><span class="tn">З4</span><span>Скорость фотосинтеза. В закрытой камере с водорослями объём кислорода за 2 часа вырос на 240 мл (н. у.). Вычислите скорость фотосинтеза в мкмоль O₂/ч и массу органики, синтезированной за это время.</span></summary>
+    <div class="solution"><div class="solution-inner">
+      <div class="sol-step">n(O₂) = 240 мл / 22 400 мл/моль = 0,0107 моль = <b>10,7 ммоль</b></div>
+      <div class="sol-step">Скорость: 10,7 ммоль / 2 ч = <b>5,36 ммоль O₂/ч</b></div>
+      <div class="sol-step">На 6 моль O₂ — 1 моль глюкозы: n(C₆H₁₂O₆) = 10,7/6 = 1,78 ммоль</div>
+      <div class="sol-step">m(глюкозы) = 1,78 ммоль × 180 г/моль ≈ <b>320 мг</b></div>
+      <div class="answer-line">Ответ: 5,36 ммоль O₂/ч; ≈ 320 мг глюкозы за 2 часа.</div>
+    </div></div>
+  </details>
+
+  <details>
+    <summary><span class="tn">З5</span><span>Баланс фаз. Сколько молекул АТФ и НАДФН потребуется циклу Кальвина для синтеза 1 моль глюкозы? Какое количество CO₂ для этого нужно зафиксировать?</span></summary>
+    <div class="solution"><div class="solution-inner">
+      <div class="sol-step">1 глюкоза (C₆) ← 6 CO₂, значит <b>6 оборотов цикла Кальвина</b></div>
+      <div class="sol-step">На 1 оборот (3 CO₂): 9 АТФ + 6 НАДФН</div>
+      <div class="sol-step">На 6 оборотов: АТФ = 9 × (6/3)·... точнее 9 × 2 = 18 АТФ; НАДФН = 6 × 2 = 12 НАДФН</div>
+      <div class="answer-line">Ответ: 18 АТФ и 12 НАДФН на 1 моль глюкозы; фиксируется 6 моль CO₂.</div>
+    </div></div>
+  </details>
+</section>
+
+<!-- ============ ТЕСТ ============ -->
+<section id="test">
+  <h2><span class="num">📝</span> Итоговый тест (10 вопросов)</h2>
+  <p class="lead">Выберите ответ на каждый вопрос, затем нажмите кнопку «Проверить». Правильные — подсветятся зелёным, неправильные — красным.</p>
+  <div id="testArea"></div>
+  <div style="text-align:center;margin:26px 0">
+    <button onclick="checkTest()" style="padding:15px 42px;border:none;border-radius:999px;font-weight:700;font-size:1.05rem;cursor:pointer;color:#08240f;background:linear-gradient(90deg,#4ade80,#22c55e);box-shadow:0 8px 30px rgba(74,222,128,.35);transition:transform .25s" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='none'">Проверить ответы</button>
+    <button onclick="resetTest()" style="padding:15px 30px;border-radius:999px;font-weight:600;font-size:1rem;cursor:pointer;color:var(--muted);background:transparent;border:1px solid rgba(255,255,255,.2);margin-left:10px">Сбросить</button>
+  </div>
+  <div id="testResult"></div>
+</section>
+
+</main>
+
+<footer>🌿 Интерактивная лекция «Фотосинтез» · 1 курс · Учитесь видеть свет в каждом листе.</footer>
+
+<script>
+// пузырьки-кислород на фоне
+(function(){
+  const box = document.getElementById('bubbles');
+  for(let i=0;i<26;i++){
+    const s = document.createElement('span');
+    const size = 6 + Math.random()*26;
+    s.style.width = size+'px'; s.style.height = size+'px';
+    s.style.left = Math.random()*100+'%';
+    s.style.animationDuration = (10+Math.random()*18)+'s';
+    s.style.animationDelay = (-Math.random()*20)+'s';
+    box.appendChild(s);
+  }
+})();
+
+// появление секций при скролле
+const obs = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('visible'); });
+},{threshold:.08});
+document.querySelectorAll('section').forEach(s=>obs.observe(s));
+
+// ===== ТЕСТ =====
+const test = [
+  {q:'Суммарное уравнение фотосинтеза — это…', opts:['6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂','C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O','6CO₂ + 12H₂O → C₆H₁₂O₆ + 6O₂ + 6H₂O','CO₂ + H₂O → CH₂O + O₂'], a:2, exp:'Балансированное суммарное уравнение содержит 12H₂O: вода расходуется и в световой фазе, и на гидратацию CO₂.'},
+  {q:'Кислород при фотосинтезе образуется из…', opts:['CO₂','H₂O','глюкозы','хлорофилла'], a:1, exp:'Фотолиз воды: 2H₂O → O₂ + 4H⁺ + 4e⁻. Доказано изотопным методом с ¹⁸O.'},
+  {q:'Световая фаза происходит…', opts:['в строме','в матриксе митохондрий','в мембранах тилакоидов','в цитоплазме'], a:2, exp:'Фотосистемы, цитохромы и АТФ-синтаза встроены в мембраны тилакоидов.'},
+  {q:'Продукты световой фазы, идущие в цикл Кальвина:', opts:['АТФ и O₂','НАДФН и O₂','АТФ и НАДФН','глюкоза и АТФ'], a:2, exp:'Световая фаза даёт АТФ (энергию) и НАДФН (восстановитель); O₂ — побочный продукт.'},
+  {q:'Фермент, фиксирующий CO₂ в цикле Кальвина:', opts:['АТФ-синтаза','RuBisCO','цитохромоксидаза','амилаза'], a:1, exp:'RuBisCO (рибулозобисфосфат-карбоксилаза) присоединяет CO₂ к РуБФ — самый массовый белок биосферы.'},
+  {q:'Акцептор CO₂ в цикле Кальвина:', opts:['рибулозо-1,5-бисфосфат','фосфоенолпируват','глюкозо-6-фосфат','АДФ'], a:0, exp:'РуБФ (5C) + CO₂ → 2 молекулы 3-ФГА (по 3C). РЕП — акцептор в C4-пути, но не в цикле Кальвина.'},
+  {q:'Сколько оборотов цикла Кальвина нужно для 1 молекулы глюкозы?', opts:['1','3','6','12'], a:2, exp:'Каждый оборот фиксирует 1 CO₂; в глюкозе 6 атомов углерода — значит, 6 оборотов.'},
+  {q:'«Z-схема» описывает…', opts:['форму хлоропласта','путь электрона от ФС II к ФС I','поворот RuBisCO','изгиб листа'], a:1, exp:'Окислительно-восстановительный потенциал переносчиков при графике рисуется как буква Z.'},
+  {q:'CAM-растения (кактусы) открывают устьица…', opts:['днём','ночью','всегда','никогда'], a:1, exp:'Ночью прохладно и влажно: CO₂ запасается в виде малата, днём устьица закрыты от жары.'},
+  {q:'Циклический транспорт электронов даёт:', opts:['АТФ, НАДФН и O₂','только АТФ','только НАДФН','только O₂'], a:1, exp:'Электроны возвращаются в цепь ФС I: синтезируется АТФ, но НАДФН и O₂ не образуются.'}
+];
+
+function buildTest(){
+  const area = document.getElementById('testArea');
+  area.innerHTML = '';
+  test.forEach((item,i)=>{
+    const d = document.createElement('div');
+    d.className = 'card test-block';
+    d.innerHTML = `<div class="q">${i+1}. ${item.q}</div>` +
+      item.opts.map((o,j)=>`<label class="opt" data-q="${i}" data-o="${j}"><input type="radio" name="q${i}" value="${j}"><span>${o}</span></label>`).join('');
+    area.appendChild(d);
+  });
+}
+buildTest();
+
+function checkTest(){
+  let score = 0;
+  const result = document.getElementById('testResult');
+  test.forEach((item,i)=>{
+    const chosen = document.querySelector(`input[name="q${i}"]:checked`);
+    const opts = document.querySelectorAll(`.opt[data-q="${i}"]`);
+    opts.forEach(o=>o.classList.remove('correct-sel','wrong-sel','correct-reveal'));
+    opts[item.a].classList.add('correct-reveal');
+    if(chosen){
+      if(+chosen.value === item.a){ score++; }
+      else{ opts[+chosen.value].classList.add('wrong-sel'); }
+    }
+  });
+  result.style.display='block';
+  let msg, color;
+  if(score===10){msg='🏆 Идеально! 10 из 10 — фотосинтез покорён.'; color='var(--green)';}
+  else if(score>=7){msg=`🌱 Отлично: ${score} из 10. Уверенное знание темы!`; color='var(--green)';}
+  else if(score>=4){msg=`📗 Неплохо: ${score} из 10. Перечитайте разделы «Световая» и «Тёмная фаза».`; color='var(--sun)';}
+  else{msg=`📘 Пока ${score} из 10. Повторите материал — и тест снова сдастся!`; color='#f87171';}
+  result.style.color = color;
+  result.style.background = 'linear-gradient(160deg,var(--card),var(--card2))';
+  result.style.border = '1px solid '+color;
+  result.innerHTML = msg;
+  result.scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+function resetTest(){
+  document.getElementById('testArea').innerHTML='';
+  buildTest();
+  document.getElementById('testResult').style.display='none';
+  document.getElementById('test').scrollIntoView({behavior:'smooth'});
+}
+</script>
+</body>
+</html>
